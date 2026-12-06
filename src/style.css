@@ -1,0 +1,942 @@
+/* === netflix-rs v0.4.1: Silky 120Hz GPU Compositing & macOS Spring Motion === */
+
+:root {
+  --nrs-red: #e50914;
+  --nrs-red-bright: #ff2a36;
+  --nrs-sidebar-w: 220px;
+  --nrs-glass-bg: rgba(24, 24, 28, 0.92);
+  --nrs-glass-border: rgba(255, 255, 255, 0.12);
+  --nrs-text: #f5f5f7;
+  --nrs-text-dim: rgba(245, 245, 247, 0.62);
+  --nrs-sub-scale: 1;
+  --nrs-sub-offset: 0px;
+  --nrs-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --nrs-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --nrs-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+}
+
+/* Smooth scrolling & font rendering */
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeSpeed;
+}
+
+/* Sleek macOS-style scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+/* =========================================================================
+   WEBKIT PERFORMANCE ENGINE: Skip off-screen row layout/paint!
+   ========================================================================= */
+.lolomoRow {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px;
+  contain: layout style;
+}
+
+.slider-item {
+  contain: layout style;
+}
+
+/* Top slim Netflix-red route loading bar (instant feedback on tab click) */
+#netflix-rs-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.5px;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: linear-gradient(90deg, #e50914, #ff4550);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.32s var(--nrs-ease-smooth), opacity 0.22s ease;
+}
+
+#netflix-rs-progress.loading {
+  opacity: 1;
+  transform: scaleX(0.72);
+}
+
+#netflix-rs-progress.done {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: transform 0.16s var(--nrs-ease-smooth), opacity 0.28s ease 0.1s;
+}
+
+/* Smooth GPU fade when switching browse tabs */
+@keyframes nrsFadeIn {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html.netflix-rs-route-enter .mainView {
+  animation: nrsFadeIn 0.24s var(--nrs-ease-spring) both;
+}
+
+/* Invisible top drag strip for seamless macOS titlebar */
+#netflix-rs-dragbar {
+  position: fixed;
+  top: 0;
+  left: 78px;
+  right: 78px;
+  height: 28px;
+  z-index: 2147483640;
+  -webkit-user-select: none;
+  user-select: none;
+  background: transparent;
+  cursor: default;
+}
+
+/* Make room for macOS traffic lights when sidebar is not active */
+html:not(.netflix-rs-sidebar-active) .pinning-header .main-header {
+  padding-left: 86px !important;
+}
+
+/* =========================================================================
+   THEME 1: macOS SIDEBAR (giống ytm-rs / Apple TV app)
+   ========================================================================= */
+#netflix-rs-sidebar {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--nrs-sidebar-w);
+  z-index: 2147483635;
+  background: #111114;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 50px 12px 16px;
+  box-sizing: border-box;
+  flex-direction: column;
+  font-family: var(--nrs-font);
+  color: var(--nrs-text);
+  -webkit-user-select: none;
+  user-select: none;
+  contain: strict;
+}
+
+html.netflix-rs-sidebar-active #netflix-rs-sidebar {
+  display: flex;
+}
+
+html.netflix-rs-sidebar-active body {
+  background-color: #0b0b0e !important;
+}
+
+html.netflix-rs-sidebar-active #appMountPoint {
+  margin-left: var(--nrs-sidebar-w) !important;
+  width: calc(100% - var(--nrs-sidebar-w)) !important;
+  box-sizing: border-box !important;
+}
+
+html.netflix-rs-sidebar-active .pinning-header .pinning-header-container {
+  left: var(--nrs-sidebar-w) !important;
+  width: calc(100% - var(--nrs-sidebar-w)) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 11, 14, 0.94) 0%,
+    rgba(11, 11, 14, 0.65) 65%,
+    rgba(11, 11, 14, 0) 100%
+  ) !important;
+}
+
+html.netflix-rs-sidebar-active .pinning-header .logo,
+html.netflix-rs-sidebar-active .pinning-header .tabbed-primary-navigation {
+  display: none !important;
+}
+
+html.netflix-rs-sidebar-active .pinning-header .main-header {
+  padding-left: 24px !important;
+  padding-right: 28px !important;
+  justify-content: flex-end !important;
+}
+
+html.netflix-rs-sidebar-active .member-footer {
+  display: none !important;
+}
+
+html.netflix-rs-sidebar-active .title-card-container .boxart-rounded {
+  border-radius: 10px !important;
+  transition: transform 0.22s var(--nrs-ease-spring), filter 0.2s ease !important;
+  will-change: transform;
+}
+
+html.netflix-rs-sidebar-active .title-card-container:hover .boxart-rounded {
+  transform: translate3d(0, -2px, 0) scale(1.02) !important;
+}
+
+.nrs-sb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 16px;
+}
+
+.nrs-sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.nrs-sb-nav-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.nrs-sb-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--nrs-text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-sb-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.nrs-sb-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.nrs-sb-section {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(255, 255, 255, 0.36);
+  padding: 10px 10px 6px;
+}
+
+.nrs-sb-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nrs-sb-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: rgba(245, 245, 247, 0.78);
+  font-family: var(--nrs-font);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background 0.15s var(--nrs-ease-smooth), color 0.15s ease,
+    transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-sb-item svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  opacity: 0.78;
+  transition: transform 0.16s var(--nrs-ease-spring), color 0.15s ease;
+}
+
+.nrs-sb-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.nrs-sb-item:active {
+  transform: scale(0.975);
+}
+
+.nrs-sb-item.active {
+  background: rgba(229, 9, 20, 0.18);
+  color: #fff;
+  font-weight: 600;
+}
+
+.nrs-sb-item.active svg {
+  color: var(--nrs-red-bright);
+  opacity: 1;
+}
+
+.nrs-sb-spacer {
+  flex: 1;
+}
+
+.nrs-sb-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* =========================================================================
+   THEME 2: APPLE TV+ CINEMA
+   ========================================================================= */
+html[data-nrs-theme="apple_tv"] body,
+html[data-nrs-theme="apple_tv"] .bd {
+  background-color: #09090b !important;
+  font-family: var(--nrs-font) !important;
+}
+
+html[data-nrs-theme="apple_tv"] .pinning-header .pinning-header-container {
+  background: linear-gradient(
+    180deg,
+    rgba(9, 9, 11, 0.94) 0%,
+    rgba(9, 9, 11, 0.72) 65%,
+    rgba(9, 9, 11, 0) 100%
+  ) !important;
+}
+
+html[data-nrs-theme="apple_tv"] .pinning-header .tabbed-primary-navigation .navigation-tab a {
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  transition: background 0.16s var(--nrs-ease-smooth), color 0.16s ease !important;
+}
+
+html[data-nrs-theme="apple_tv"] .pinning-header .tabbed-primary-navigation .navigation-tab a.current {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+
+html[data-nrs-theme="apple_tv"] .title-card-container .boxart-rounded {
+  border-radius: 12px !important;
+  transition: transform 0.24s var(--nrs-ease-spring) !important;
+  will-change: transform;
+}
+
+html[data-nrs-theme="apple_tv"] .title-card-container:hover .boxart-rounded {
+  transform: translate3d(0, -3px, 0) scale(1.025) !important;
+}
+
+html[data-nrs-theme="apple_tv"] .member-footer {
+  display: none !important;
+}
+
+/* =========================================================================
+   THEME 3: OBSIDIAN ULTRA-FAST (Pure OLED black, zero heavy animations)
+   ========================================================================= */
+html[data-nrs-theme="obsidian"] body,
+html[data-nrs-theme="obsidian"] .bd,
+html[data-nrs-theme="obsidian"] .lolomo {
+  background-color: #000000 !important;
+}
+
+html[data-nrs-theme="obsidian"] .pinning-header .pinning-header-container {
+  background: rgba(0, 0, 0, 0.94) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html[data-nrs-theme="obsidian"] .member-footer {
+  display: none !important;
+}
+
+html[data-nrs-theme="obsidian"] .title-card-container .boxart-rounded {
+  border-radius: 6px !important;
+}
+
+html[data-nrs-theme="obsidian"] .lolomoRow,
+html[data-nrs-theme="obsidian"] .slider-item {
+  transition: none !important;
+}
+
+/* =========================================================================
+   FLOATING QUICK CONTROLS (for non-sidebar themes)
+   ========================================================================= */
+#netflix-rs-quickbar {
+  display: none;
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 2147483634;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+html.netflix-rs-show-quickbar #netflix-rs-quickbar {
+  display: flex;
+}
+
+.nrs-qb-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--nrs-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-qb-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.nrs-qb-btn:active {
+  transform: scale(0.95);
+}
+
+/* =========================================================================
+   SUBTITLE ENHANCER
+   ========================================================================= */
+.player-timedtext {
+  transform: translate3d(0, calc(-1 * var(--nrs-sub-offset)), 0) !important;
+  transition: transform 0.16s var(--nrs-ease-smooth);
+}
+
+.player-timedtext .player-timedtext-text-container {
+  transform: scale(var(--nrs-sub-scale)) !important;
+  transform-origin: center bottom !important;
+}
+
+html.netflix-rs-sub-bg .player-timedtext .player-timedtext-text-container span {
+  background: rgba(12, 12, 16, 0.8) !important;
+  padding: 2px 10px !important;
+  border-radius: 6px !important;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Mini Player mode */
+html.netflix-rs-mini #netflix-rs-dragbar {
+  left: 0;
+  right: 0;
+  height: 36px;
+}
+
+html.netflix-rs-mini #netflix-rs-sidebar,
+html.netflix-rs-mini #netflix-rs-quickbar {
+  display: none !important;
+}
+
+/* Floating macOS-style HUD toast (Spring pop) */
+#netflix-rs-hud {
+  position: fixed;
+  top: 46px;
+  left: 50%;
+  transform: translate3d(-50%, -10px, 0) scale(0.94);
+  z-index: 2147483646;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--nrs-text);
+  font-family: var(--nrs-font);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 0.18s ease, transform 0.24s var(--nrs-ease-spring);
+}
+
+#netflix-rs-hud.visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+/* Native macOS Settings Drawer / Modal (Cmd+,) with smooth spring open/close */
+#netflix-rs-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: rgba(0, 0, 0, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--nrs-font);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+#netflix-rs-settings-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+#netflix-rs-settings-panel {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 52px);
+  overflow-y: auto;
+  background: var(--nrs-glass-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(26px);
+  backdrop-filter: saturate(180%) blur(26px);
+  border: 1px solid var(--nrs-glass-border);
+  border-radius: 16px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  color: var(--nrs-text);
+  padding: 20px 22px 22px;
+  box-sizing: border-box;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.26s var(--nrs-ease-spring), opacity 0.18s ease;
+}
+
+#netflix-rs-settings-backdrop.open #netflix-rs-settings-panel {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+.nrs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.nrs-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nrs-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(145deg, #f40612, #b20710);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 15px;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(229, 9, 20, 0.4);
+  flex-shrink: 0;
+}
+
+.nrs-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.nrs-close-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: var(--nrs-text);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-close-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.nrs-close-btn:active {
+  transform: scale(0.9);
+}
+
+.nrs-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nrs-text-dim);
+  margin: 15px 0 8px;
+}
+
+.nrs-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Theme selector grid */
+.nrs-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+}
+
+.nrs-theme-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--nrs-text);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--nrs-font);
+  transition: border-color 0.16s ease, background 0.16s ease,
+    transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.nrs-theme-btn:active {
+  transform: scale(0.97);
+}
+
+.nrs-theme-btn.active {
+  border-color: var(--nrs-red);
+  background: rgba(229, 9, 20, 0.16);
+}
+
+.nrs-theme-btn strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.nrs-theme-btn span {
+  font-size: 11px;
+  color: var(--nrs-text-dim);
+}
+
+.nrs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 12px;
+}
+
+.nrs-row:last-child {
+  border-bottom: none;
+}
+
+.nrs-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nrs-row-label span {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.nrs-row-label small {
+  font-size: 11.5px;
+  color: var(--nrs-text-dim);
+}
+
+/* Range slider */
+.nrs-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nrs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 110px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  outline: none;
+}
+
+.nrs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.nrs-range-val {
+  min-width: 42px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nrs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* macOS-style switch */
+.nrs-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.nrs-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.nrs-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: rgba(255, 255, 255, 0.18);
+  transition: background-color 0.2s ease;
+  border-radius: 999px;
+}
+
+.nrs-slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 2px;
+  bottom: 2px;
+  background-color: #ffffff;
+  transition: transform 0.22s var(--nrs-ease-spring);
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.nrs-switch input:checked + .nrs-slider {
+  background-color: var(--nrs-red);
+}
+
+.nrs-switch input:checked + .nrs-slider:before {
+  transform: translate3d(16px, 0, 0);
+}
+
+/* Speed pill selector */
+.nrs-speed-pills {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  flex-wrap: wrap;
+}
+
+.nrs-pill {
+  flex: 1;
+  min-width: 52px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--nrs-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s var(--nrs-ease-spring);
+}
+
+.nrs-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.nrs-pill:active {
+  transform: scale(0.95);
+}
+
+.nrs-pill.active {
+  background: var(--nrs-red);
+  border-color: var(--nrs-red);
+  color: #fff;
+}
+
+/* =========================================================================
+   IN-APP UPDATER UI
+   ========================================================================= */
+.nrs-update-badge {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nrs-red-bright);
+  box-shadow: 0 0 8px rgba(255, 42, 54, 0.8);
+  display: none;
+  flex-shrink: 0;
+}
+
+.nrs-has-update .nrs-update-badge {
+  display: inline-block;
+}
+
+.nrs-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nrs-btn {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--nrs-text);
+  font-family: var(--nrs-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s var(--nrs-ease-spring), opacity 0.14s ease;
+}
+
+.nrs-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.nrs-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.nrs-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nrs-btn-primary {
+  background: var(--nrs-red);
+  border-color: var(--nrs-red);
+  color: #fff;
+}
+
+.nrs-btn-primary:hover:not(:disabled) {
+  background: var(--nrs-red-bright);
+  border-color: var(--nrs-red-bright);
+}
+
+.nrs-update-notes {
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--nrs-text-dim);
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+  display: none;
+}
+
+.nrs-update-notes.visible {
+  display: block;
+}
+
+#netflix-rs-update-banner {
+  position: fixed;
+  top: 42px;
+  right: 18px;
+  z-index: 2147483645;
+  width: 310px;
+  max-width: calc(100vw - 36px);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(24, 24, 28, 0.94);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+  color: var(--nrs-text);
+  font-family: var(--nrs-font);
+  opacity: 0;
+  transform: translate3d(0, -10px, 0) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.24s var(--nrs-ease-spring);
+}
+
+#netflix-rs-update-banner.visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.nrs-ub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.nrs-ub-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.nrs-ub-close {
+  border: none;
+  background: transparent;
+  color: var(--nrs-text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+
+.nrs-ub-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.nrs-ub-desc {
+  font-size: 12px;
+  color: var(--nrs-text-dim);
+  margin-bottom: 10px;
+}

@@ -1,0 +1,21 @@
+[package]
+name = "netflix-rs"
+version = "0.4.0"
+edition = "2021"
+description = "Fast, lightweight native macOS Netflix desktop app built in Rust with tao + wry"
+
+[dependencies]
+directories = "6"
+discord-rich-presence = "1.1"
+global-hotkey = "0.11"
+muda = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tao = "0.38"
+tray-icon = "0.28"
+wry = { version = "0.58", features = ["devtools"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

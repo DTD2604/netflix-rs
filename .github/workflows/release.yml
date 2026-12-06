@@ -1,0 +1,82 @@
+name: Build & Release macOS
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "Cargo.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Universal macOS & Publish Release
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read version from Cargo.toml
+        id: meta
+        run: |
+          VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected version: ${VERSION} (${TAG})"
+
+      - name: Check if release tag already exists
+        id: check_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${{ steps.meta.outputs.tag }} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Rust toolchain (Universal macOS)
+        if: steps.check_tag.outputs.exists == 'false'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo dependencies
+        if: steps.check_tag.outputs.exists == 'false'
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        if: steps.check_tag.outputs.exists == 'false'
+        run: cargo test
+
+      - name: Build Universal .app and .zip
+        if: steps.check_tag.outputs.exists == 'false'
+        run: ./scripts/bundle_macos.sh --universal
+
+      - name: Build Universal .dmg installer
+        if: steps.check_tag.outputs.exists == 'false'
+        run: ./scripts/build_dmg.sh
+
+      - name: Create GitHub Release with .zip and .dmg
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP_FILE="dist/Netflix-macOS-universal-v${VERSION}.zip"
+          DMG_FILE="dist/Netflix-macOS-universal-v${VERSION}.dmg"
+
+          gh release create "$TAG" \
+            "$ZIP_FILE" \
+            "$DMG_FILE" \
+            --target "${{ github.sha }}" \
+            --title "Netflix for macOS ${TAG}" \
+            --generate-notes
