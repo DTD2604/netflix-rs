@@ -831,6 +831,22 @@ kbd {
   color: var(--text-subtle) !important;
 }
 
+.terminal-fallback {
+  margin-bottom: 10px;
+}
+
+.terminal-fallback summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.terminal-fallback summary:hover {
+  color: var(--text);
+}
+
 /* Releases */
 .releases-header {
   display: flex;

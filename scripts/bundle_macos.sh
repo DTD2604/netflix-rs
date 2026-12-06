@@ -96,9 +96,19 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "==> 4. Cleaning xattrs & ad-hoc signing ${APP_NAME}.app for macOS..."
+echo "==> 4. Cleaning xattrs & signing ${APP_NAME}.app for macOS..."
 xattr -cr "$BUNDLE_DIR" 2>/dev/null || true
-codesign --force --deep --sign - "$BUNDLE_DIR"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]] && security find-identity -v -p codesigning 2>/dev/null | grep -q '"NetflixDev"'; then
+  SIGN_IDENTITY="NetflixDev"
+fi
+if [[ -n "$SIGN_IDENTITY" ]]; then
+  echo "    Signing with certificate: $SIGN_IDENTITY"
+  codesign --force --deep --sign "$SIGN_IDENTITY" "$BUNDLE_DIR"
+else
+  echo "    Signing ad-hoc (-). Tip: create a 'NetflixDev' Code Signing cert in Keychain to prevent TCC re-prompts."
+  codesign --force --deep --sign - "$BUNDLE_DIR"
+fi
 
 ZIP_PATH="$PROJECT_DIR/dist/${APP_NAME}-macOS-${ARCH}-v${VERSION}.zip"
 echo "==> 5. Packaging distributable ZIP: $ZIP_PATH"

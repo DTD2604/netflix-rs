@@ -269,13 +269,16 @@
           <li class="install-step">
             <div class="step-marker">2</div>
             <div class="step-body">
-              <h3>Mở khóa Gatekeeper cho lần chạy đầu tiên</h3>
-              <p>Mở ứng dụng <strong>Terminal</strong>, dán lệnh bên dưới rồi nhấn Return (hoặc vào <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>):</p>
-              <div class="code-copy-box">
-                <code id="gatekeeper-cmd">xattr -cr /Applications/Netflix.app</code>
-                <button class="btn btn-sm btn-ghost" id="copy-cmd-btn" type="button">Sao chép</button>
-              </div>
-              <p class="step-note">Chỉ cần thực hiện 1 lần duy nhất. Các lần cập nhật sau ngay trong ứng dụng sẽ tự xử lý bước này.</p>
+              <h3>Cho phép mở ứng dụng ở lần chạy đầu tiên</h3>
+              <p>Mở <strong>Netflix</strong> từ Applications. Nếu macOS hiện cảnh báo chưa xác minh nhà phát triển, bấm <strong>Done / Xong</strong> rồi vào <strong>System Settings → Privacy &amp; Security</strong>, kéo xuống bấm <strong>Open Anyway</strong>. Nếu macOS hỏi quyền Keychain, chọn <strong>Always Allow (Luôn cho phép)</strong>.</p>
+              <details class="terminal-fallback">
+                <summary>Hoặc mở nhanh bằng Terminal (tuỳ chọn)</summary>
+                <div class="code-copy-box">
+                  <code id="gatekeeper-cmd">xattr -cr /Applications/Netflix.app</code>
+                  <button class="btn btn-sm btn-ghost" id="copy-cmd-btn" type="button">Sao chép</button>
+                </div>
+              </details>
+              <p class="step-note">Chỉ cần thực hiện 1 lần duy nhất ở lần cài đầu tiên.</p>
             </div>
           </li>
         </ol>
